@@ -98,10 +98,16 @@
     const ACHIEVEMENTS = [
       { id: "first", name: "Hello World", check: s => s.bytes >= 1 },
       { id: "clicker", name: "100 Clicks", check: s => s.totalClicks >= 100 },
+      { id: "turbo", name: "Turbo Fingers (500)", check: s => s.totalClicks >= 500 },
       { id: "kilo", name: "1,000 Bytes", check: s => s.bytes >= 1000 },
+      { id: "mega", name: "Megabyte (10K)", check: s => s.bytes >= 10000 },
+      { id: "tycoon", name: "Byte Tycoon (100K)", check: s => s.bytes >= 100000 },
       { id: "auto", name: "Bot Army (20/s)", check: s => s.perSec >= 20 },
+      { id: "datacenter", name: "Data Center (100/s)", check: s => s.perSec >= 100 },
       { id: "quantum", name: "Quantum Leap", check: s => s.quantumCost > 250 },
-      { id: "reboot", name: "System Rebooted", check: s => s.cores >= 1 }
+      { id: "reboot", name: "System Rebooted", check: s => s.cores >= 1 },
+      { id: "overclock", name: "Overclocked (3 Cores)", check: s => s.cores >= 3 },
+      { id: "silent", name: "Secret: Silent Mode", check: s => s.muted === true }
     ];
 
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
