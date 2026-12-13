@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Cyber Byte Clicker v2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cyber Byte Clicker v3</title>
   <style>
     body {
       background: #0f172a;
@@ -14,25 +15,30 @@
       justify-content: center;
       min-height: 100vh;
       margin: 0;
+      padding: 16px;
     }
     .card {
       background: #1e293b;
-      padding: 28px;
+      padding: 24px;
       border-radius: 16px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
       text-align: center;
-      width: 340px;
+      width: 350px;
+      position: relative;
     }
-    h1 { margin-top: 0; color: #38bdf8; }
-    .score { font-size: 2.3rem; font-weight: bold; margin: 10px 0; }
-    .rate { color: #94a3b8; margin-bottom: 18px; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    h1 { margin: 0; color: #38bdf8; font-size: 1.5rem; }
+    #mute-btn { width: auto; padding: 6px 10px; margin: 0; background: #334155; color: #e2e8f0; font-size: 0.85rem; }
+    .prestige-tag { font-size: 0.85rem; color: #c084fc; font-weight: bold; margin-bottom: 4px; }
+    .score { font-size: 2.2rem; font-weight: bold; margin: 6px 0; }
+    .rate { color: #94a3b8; font-size: 0.92rem; margin-bottom: 16px; }
     button {
       width: 100%;
-      padding: 12px;
-      margin: 7px 0;
+      padding: 11px;
+      margin: 6px 0;
       border: none;
       border-radius: 10px;
-      font-size: 0.98rem;
+      font-size: 0.95rem;
       font-weight: bold;
       cursor: pointer;
       transition: transform 0.08s;
@@ -41,108 +47,180 @@
     #mine-btn { background: #38bdf8; color: #0f172a; font-size: 1.15rem; }
     .upgrade { background: #334155; color: #f8fafc; }
     .mega { background: linear-gradient(90deg, #6366f1, #a855f7); color: #ffffff; }
-    button:disabled { opacity: 0.4; cursor: not-allowed; }
-    #reset-btn { background: transparent; color: #64748b; font-size: 0.8rem; margin-top: 14px; }
+    .prestige-btn { background: linear-gradient(90deg, #f59e0b, #ef4444); color: #ffffff; margin-top: 10px; }
+    button:disabled { opacity: 0.38; cursor: not-allowed; }
+    .achievements { margin-top: 16px; text-align: left; background: #0f172a; padding: 12px; border-radius: 10px; }
+    .achievements h3 { margin: 0 0 8px 0; font-size: 0.9rem; color: #94a3b8; }
+    .badge-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badge { font-size: 0.75rem; padding: 4px 8px; border-radius: 6px; background: #1e293b; color: #475569; border: 1px solid #334155; }
+    .badge.unlocked { background: #064e3b; color: #34d399; border-color: #10b981; }
+    #toast {
+      position: fixed; top: 18px; background: #10b981; color: #06281e;
+      padding: 10px 18px; border-radius: 999px; font-weight: bold;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.4); opacity: 0; transition: opacity 0.25s; pointer-events: none;
+    }
+    #reset-btn { background: transparent; color: #64748b; font-size: 0.78rem; margin-top: 10px; }
     #reset-btn:hover { color: #f87171; }
   </style>
 </head>
 <body>
+  <div id="toast">Achievement Unlocked!</div>
   <div class="card">
-    <h1>Cyber Byte Clicker</h1>
+    <div class="top-bar">
+      <h1>Cyber Byte Clicker</h1>
+      <button id="mute-btn">SFX: ON</button>
+    </div>
+    <div class="prestige-tag" id="prestige-info">Prestige Cores: 0 (1.0x Boost)</div>
     <div class="score" id="bytes">0 Bytes</div>
     <div class="rate" id="rate">+1 per click | 0 / sec</div>
 
     <button id="mine-btn">Mine Code (+1)</button>
     <button class="upgrade" id="upg-click">Better Keyboard (Cost: 15)</button>
-    <button class="upgrade" id="upg-bot">Auto-Script Bot (Cost: 40)</button>
+    <button class="upgrade" id="upg-bot">Auto-Script Bot +2/s (Cost: 40)</button>
     <button class="mega" id="upg-quantum">Quantum Server +25/s (Cost: 250)</button>
-    <button id="reset-btn">Reset Save Data</button>
+    <button class="prestige-btn" id="prestige-btn">Reboot System for +1 Core (Req: 5,000)</button>
+
+    <div class="achievements">
+      <h3 id="ach-title">Achievements (0/6)</h3>
+      <div class="badge-grid" id="badge-grid"></div>
+    </div>
+    <button id="reset-btn">Hard Reset All Data</button>
   </div>
 
   <script>
     const defaultState = {
-      bytes: 0,
-      perClick: 1,
-      perSec: 0,
-      clickCost: 15,
-      botCost: 40,
-      quantumCost: 250
+      bytes: 0, totalClicks: 0, perClick: 1, perSec: 0,
+      clickCost: 15, botCost: 40, quantumCost: 250,
+      cores: 0, unlocked: [], muted: false
     };
+    let state = { ...defaultState, ...(JSON.parse(localStorage.getItem("cyberClickerSave")) || {}) };
 
-    let state = JSON.parse(localStorage.getItem("cyberClickerSave")) || { ...defaultState };
+    const ACHIEVEMENTS = [
+      { id: "first", name: "Hello World", check: s => s.bytes >= 1 },
+      { id: "clicker", name: "100 Clicks", check: s => s.totalClicks >= 100 },
+      { id: "kilo", name: "1,000 Bytes", check: s => s.bytes >= 1000 },
+      { id: "auto", name: "Bot Army (20/s)", check: s => s.perSec >= 20 },
+      { id: "quantum", name: "Quantum Leap", check: s => s.quantumCost > 250 },
+      { id: "reboot", name: "System Rebooted", check: s => s.cores >= 1 }
+    ];
 
-    const bytesEl = document.getElementById("bytes");
-    const rateEl = document.getElementById("rate");
-    const mineBtn = document.getElementById("mine-btn");
-    const upgClickBtn = document.getElementById("upg-click");
-    const upgBotBtn = document.getElementById("upg-bot");
-    const upgQuantumBtn = document.getElementById("upg-quantum");
-    const resetBtn = document.getElementById("reset-btn");
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playTone(f1, f2, dur = 0.08, type = "sine") {
+      if (state.muted) return;
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(f1, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(f2, audioCtx.currentTime + dur);
+      gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + dur);
+    }
 
-    function saveGame() {
-      localStorage.setItem("cyberClickerSave", JSON.stringify(state));
+    function showToast(text) {
+      const t = document.getElementById("toast");
+      t.textContent = text; t.style.opacity = 1;
+      setTimeout(() => t.style.opacity = 0, 2200);
+    }
+
+    function getMult() { return 1 + state.cores * 0.5; }
+    function saveGame() { localStorage.setItem("cyberClickerSave", JSON.stringify(state)); }
+
+    function checkAchievements() {
+      let gotNew = false;
+      ACHIEVEMENTS.forEach(a => {
+        if (!state.unlocked.includes(a.id) && a.check(state)) {
+          state.unlocked.push(a.id);
+          showToast(`Unlocked: ${a.name}!`);
+          playTone(520, 1040, 0.22, "triangle");
+          gotNew = true;
+        }
+      });
+      if (gotNew) saveGame();
     }
 
     function updateUI() {
-      bytesEl.textContent = `${state.bytes.toLocaleString()} Bytes`;
-      rateEl.textContent = `+${state.perClick} per click | ${state.perSec} / sec`;
-      mineBtn.textContent = `Mine Code (+${state.perClick})`;
-      upgClickBtn.textContent = `Better Keyboard (Cost: ${state.clickCost.toLocaleString()})`;
-      upgBotBtn.textContent = `Auto-Script Bot +2/s (Cost: ${state.botCost.toLocaleString()})`;
-      upgQuantumBtn.textContent = `Quantum Server +25/s (Cost: ${state.quantumCost.toLocaleString()})`;
+      const mult = getMult();
+      const clickGain = Math.round(state.perClick * mult);
+      const secGain = Math.round(state.perSec * mult);
+      const prestigeReq = 5000 * (state.cores + 1);
 
-      upgClickBtn.disabled = state.bytes < state.clickCost;
-      upgBotBtn.disabled = state.bytes < state.botCost;
-      upgQuantumBtn.disabled = state.bytes < state.quantumCost;
+      document.getElementById("mute-btn").textContent = state.muted ? "SFX: OFF" : "SFX: ON";
+      document.getElementById("prestige-info").textContent = `Prestige Cores: ${state.cores} (${mult.toFixed(1)}x Boost)`;
+      document.getElementById("bytes").textContent = `${state.bytes.toLocaleString()} Bytes`;
+      document.getElementById("rate").textContent = `+${clickGain.toLocaleString()} per click | ${secGain.toLocaleString()} / sec`;
+      document.getElementById("mine-btn").textContent = `Mine Code (+${clickGain.toLocaleString()})`;
+      document.getElementById("upg-click").textContent = `Better Keyboard (Cost: ${state.clickCost.toLocaleString()})`;
+      document.getElementById("upg-bot").textContent = `Auto-Script Bot +2/s (Cost: ${state.botCost.toLocaleString()})`;
+      document.getElementById("upg-quantum").textContent = `Quantum Server +25/s (Cost: ${state.quantumCost.toLocaleString()})`;
+      document.getElementById("prestige-btn").textContent = `Reboot System for +1 Core (Req: ${prestigeReq.toLocaleString()})`;
+
+      document.getElementById("upg-click").disabled = state.bytes < state.clickCost;
+      document.getElementById("upg-bot").disabled = state.bytes < state.botCost;
+      document.getElementById("upg-quantum").disabled = state.bytes < state.quantumCost;
+      document.getElementById("prestige-btn").disabled = state.bytes < prestigeReq;
+
+      document.getElementById("ach-title").textContent = `Achievements (${state.unlocked.length}/${ACHIEVEMENTS.length})`;
+      const grid = document.getElementById("badge-grid");
+      grid.innerHTML = "";
+      ACHIEVEMENTS.forEach(a => {
+        const span = document.createElement("span");
+        span.className = "badge" + (state.unlocked.includes(a.id) ? " unlocked" : "");
+        span.textContent = a.name;
+        grid.appendChild(span);
+      });
     }
 
-    mineBtn.addEventListener("click", () => {
-      state.bytes += state.perClick;
-      saveGame();
-      updateUI();
-    });
-
-    upgClickBtn.addEventListener("click", () => {
+    document.getElementById("mute-btn").onclick = () => { state.muted = !state.muted; saveGame(); updateUI(); };
+    document.getElementById("mine-btn").onclick = () => {
+      state.bytes += Math.round(state.perClick * getMult());
+      state.totalClicks++;
+      playTone(440, 620, 0.05, "square");
+      checkAchievements(); saveGame(); updateUI();
+    };
+    document.getElementById("upg-click").onclick = () => {
       if (state.bytes >= state.clickCost) {
-        state.bytes -= state.clickCost;
-        state.perClick += 1;
-        state.clickCost = Math.round(state.clickCost * 1.6);
-        saveGame();
-        updateUI();
+        state.bytes -= state.clickCost; state.perClick++; state.clickCost = Math.round(state.clickCost * 1.6);
+        playTone(330, 660, 0.12); checkAchievements(); saveGame(); updateUI();
       }
-    });
-
-    upgBotBtn.addEventListener("click", () => {
+    };
+    document.getElementById("upg-bot").onclick = () => {
       if (state.bytes >= state.botCost) {
-        state.bytes -= state.botCost;
-        state.perSec += 2;
-        state.botCost = Math.round(state.botCost * 1.7);
-        saveGame();
-        updateUI();
+        state.bytes -= state.botCost; state.perSec += 2; state.botCost = Math.round(state.botCost * 1.7);
+        playTone(380, 760, 0.12); checkAchievements(); saveGame(); updateUI();
       }
-    });
-
-    upgQuantumBtn.addEventListener("click", () => {
+    };
+    document.getElementById("upg-quantum").onclick = () => {
       if (state.bytes >= state.quantumCost) {
-        state.bytes -= state.quantumCost;
-        state.perSec += 25;
-        state.quantumCost = Math.round(state.quantumCost * 1.85);
-        saveGame();
-        updateUI();
+        state.bytes -= state.quantumCost; state.perSec += 25; state.quantumCost = Math.round(state.quantumCost * 1.85);
+        playTone(260, 880, 0.18); checkAchievements(); saveGame(); updateUI();
       }
-    });
+    };
+    document.getElementById("prestige-btn").onclick = () => {
+      const req = 5000 * (state.cores + 1);
+      if (state.bytes >= req) {
+        const keepCores = state.cores + 1;
+        const keepAch = [...state.unlocked];
+        const keepMuted = state.muted;
+        state = { ...defaultState, cores: keepCores, unlocked: keepAch, muted: keepMuted };
+        playTone(220, 990, 0.35, "sawtooth");
+        showToast(`Rebooted! ${keepCores} Prestige Core(s) Active!`);
+        checkAchievements(); saveGame(); updateUI();
+      }
+    };
 
-    resetBtn.addEventListener("click", () => {
+    document.getElementById("reset-btn").onclick = () => {
       localStorage.removeItem("cyberClickerSave");
       state = { ...defaultState };
       updateUI();
-    });
+    };
 
     setInterval(() => {
       if (state.perSec > 0) {
-        state.bytes += state.perSec;
-        saveGame();
-        updateUI();
+        state.bytes += Math.round(state.perSec * getMult());
+        checkAchievements(); saveGame(); updateUI();
       }
     }, 1000);
 
