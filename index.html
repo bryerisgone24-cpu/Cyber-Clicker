@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Cyber Byte Clicker v2</title>
+  <style>
+    body {
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .card {
+      background: #1e293b;
+      padding: 28px;
+      border-radius: 16px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+      text-align: center;
+      width: 340px;
+    }
+    h1 { margin-top: 0; color: #38bdf8; }
+    .score { font-size: 2.3rem; font-weight: bold; margin: 10px 0; }
+    .rate { color: #94a3b8; margin-bottom: 18px; }
+    button {
+      width: 100%;
+      padding: 12px;
+      margin: 7px 0;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.98rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.08s;
+    }
+    button:active { transform: scale(0.96); }
+    #mine-btn { background: #38bdf8; color: #0f172a; font-size: 1.15rem; }
+    .upgrade { background: #334155; color: #f8fafc; }
+    .mega { background: linear-gradient(90deg, #6366f1, #a855f7); color: #ffffff; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    #reset-btn { background: transparent; color: #64748b; font-size: 0.8rem; margin-top: 14px; }
+    #reset-btn:hover { color: #f87171; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Cyber Byte Clicker</h1>
+    <div class="score" id="bytes">0 Bytes</div>
+    <div class="rate" id="rate">+1 per click | 0 / sec</div>
+
+    <button id="mine-btn">Mine Code (+1)</button>
+    <button class="upgrade" id="upg-click">Better Keyboard (Cost: 15)</button>
+    <button class="upgrade" id="upg-bot">Auto-Script Bot (Cost: 40)</button>
+    <button class="mega" id="upg-quantum">Quantum Server +25/s (Cost: 250)</button>
+    <button id="reset-btn">Reset Save Data</button>
+  </div>
+
+  <script>
+    const defaultState = {
+      bytes: 0,
+      perClick: 1,
+      perSec: 0,
+      clickCost: 15,
+      botCost: 40,
+      quantumCost: 250
+    };
+
+    let state = JSON.parse(localStorage.getItem("cyberClickerSave")) || { ...defaultState };
+
+    const bytesEl = document.getElementById("bytes");
+    const rateEl = document.getElementById("rate");
+    const mineBtn = document.getElementById("mine-btn");
+    const upgClickBtn = document.getElementById("upg-click");
+    const upgBotBtn = document.getElementById("upg-bot");
+    const upgQuantumBtn = document.getElementById("upg-quantum");
+    const resetBtn = document.getElementById("reset-btn");
+
+    function saveGame() {
+      localStorage.setItem("cyberClickerSave", JSON.stringify(state));
+    }
+
+    function updateUI() {
+      bytesEl.textContent = `${state.bytes.toLocaleString()} Bytes`;
+      rateEl.textContent = `+${state.perClick} per click | ${state.perSec} / sec`;
+      mineBtn.textContent = `Mine Code (+${state.perClick})`;
+      upgClickBtn.textContent = `Better Keyboard (Cost: ${state.clickCost.toLocaleString()})`;
+      upgBotBtn.textContent = `Auto-Script Bot +2/s (Cost: ${state.botCost.toLocaleString()})`;
+      upgQuantumBtn.textContent = `Quantum Server +25/s (Cost: ${state.quantumCost.toLocaleString()})`;
+
+      upgClickBtn.disabled = state.bytes < state.clickCost;
+      upgBotBtn.disabled = state.bytes < state.botCost;
+      upgQuantumBtn.disabled = state.bytes < state.quantumCost;
+    }
+
+    mineBtn.addEventListener("click", () => {
+      state.bytes += state.perClick;
+      saveGame();
+      updateUI();
+    });
+
+    upgClickBtn.addEventListener("click", () => {
+      if (state.bytes >= state.clickCost) {
+        state.bytes -= state.clickCost;
+        state.perClick += 1;
+        state.clickCost = Math.round(state.clickCost * 1.6);
+        saveGame();
+        updateUI();
+      }
+    });
+
+    upgBotBtn.addEventListener("click", () => {
+      if (state.bytes >= state.botCost) {
+        state.bytes -= state.botCost;
+        state.perSec += 2;
+        state.botCost = Math.round(state.botCost * 1.7);
+        saveGame();
+        updateUI();
+      }
+    });
+
+    upgQuantumBtn.addEventListener("click", () => {
+      if (state.bytes >= state.quantumCost) {
+        state.bytes -= state.quantumCost;
+        state.perSec += 25;
+        state.quantumCost = Math.round(state.quantumCost * 1.85);
+        saveGame();
+        updateUI();
+      }
+    });
+
+    resetBtn.addEventListener("click", () => {
+      localStorage.removeItem("cyberClickerSave");
+      state = { ...defaultState };
+      updateUI();
+    });
+
+    setInterval(() => {
+      if (state.perSec > 0) {
+        state.bytes += state.perSec;
+        saveGame();
+        updateUI();
+      }
+    }, 1000);
+
+    updateUI();
+  </script>
+</body>
+</html>
